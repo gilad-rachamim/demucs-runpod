@@ -57,7 +57,8 @@ def handler(job):
     try:
         hs = setup()
         if job["input"].get("ping"):
-            return {"ok": True, "ping": True, "files": sorted(os.listdir(SKILLS))}
+            import yt_dlp.version
+            return {"ok": True, "ping": True, "ytdlp": yt_dlp.version.__version__, "files": sorted(os.listdir(SKILLS))}
         if job["input"].get("diag"):   # אבחון מהמחשב: סוף הלוג, הקבצים האחרונים, וקובץ אחד לבקשה (עד 8MB)
             import base64
             import glob

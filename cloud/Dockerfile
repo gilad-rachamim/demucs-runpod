@@ -7,6 +7,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-li
     && rm -rf /var/lib/apt/lists/*
 # Arial (the ASS styles) -> Liberation Sans, which has Hebrew
 COPY fonts.conf /etc/fonts/local.conf
-RUN pip install --no-cache-dir "runpod>=1.7" "yt-dlp[default]" deno && fc-cache -f
+RUN pip install --no-cache-dir "runpod>=1.7" "yt-dlp[default]==2026.12.12" deno && fc-cache -f
 COPY handler.py /handler.py
 CMD ["python", "-u", "/handler.py"]
