@@ -57,6 +57,24 @@ def chordino(y, sr, params):
     return [[round(float(c["timestamp"]), 2), c["label"]] for c in out["list"]]
 
 
+def madmom_chords(y, sr):
+    """Two madmom chord models on a mono signal -> {name: [[time, label], ...]} in Chordino's label style."""
+    import soundfile as sf
+    from madmom.audio.chroma import DeepChromaProcessor
+    from madmom.features.chords import (CNNChordFeatureProcessor, CRFChordRecognitionProcessor,
+                                        DeepChromaChordRecognitionProcessor)
+    fd, path = tempfile.mkstemp(suffix=".wav")
+    os.close(fd)
+    try:
+        sf.write(path, y, sr)
+        out = {"deep": DeepChromaChordRecognitionProcessor()(DeepChromaProcessor()(path)),
+               "cnn": CRFChordRecognitionProcessor()(CNNChordFeatureProcessor()(path))}
+    finally:
+        os.remove(path)
+    short = lambda c: c.replace(":maj", "").replace(":min", "m")
+    return {k: [[round(float(s), 2), short(str(c))] for s, e, c in v] for k, v in out.items()}
+
+
 def handler(job):
     if ERR:
         return {"error": "import: " + ERR}
@@ -74,6 +92,13 @@ def handler(job):
         res = {"chords": chordino(sets[main], sr, params), "seconds": round(wav.shape[1] / sr, 1), "device": DEVICE}
         if inp.get("variants"):
             res["variants"] = {f"{k}:{i}": chordino(y, sr, p) for k, y in sets.items() for i, p in enumerate(inp["variants"])}
+        if inp.get("madmom"):
+            try:
+                for k, y in sets.items():
+                    for name, segs in madmom_chords(y, sr).items():
+                        res.setdefault("variants", {})[f"madmom_{name}_{k}:0"] = segs
+            except Exception:
+                res["madmom_error"] = traceback.format_exc()[-1500:]
         tempo, beats = librosa.beat.beat_track(y=wav.mean(0), sr=sr, hop_length=512)
         res["tempo"] = round(float(np.atleast_1d(tempo)[0]), 1)
         res["beats"] = [round(float(t), 2) for t in librosa.frames_to_time(beats, sr=sr, hop_length=512)]

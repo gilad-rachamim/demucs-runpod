@@ -29,4 +29,4 @@ jobs:
           tags: ghcr.io/${{ github.repository }}:chords-${{ github.sha }}
       - name: smoke test (the plugin loads and reads a chord)
         run: |
-          docker run --rm -w / ghcr.io/${{ github.repository }}:chords-${{ github.sha }} python -c "import chords,numpy as np; assert not chords.ERR, chords.ERR; t=np.arange(44100*6)/44100; y=sum(np.sin(2*np.pi*f*t) for f in (261.6,329.6,392.0)).astype('float32')/4; print(chords.chordino(y,44100,{}))"
+          docker run --rm -w / ghcr.io/${{ github.repository }}:chords-${{ github.sha }} python -c "import chords,numpy as np; assert not chords.ERR, chords.ERR; t=np.arange(44100*6)/44100; y=sum(np.sin(2*np.pi*f*t) for f in (261.6,329.6,392.0)).astype('float32')/4; print(chords.chordino(y,44100,{})); m=chords.madmom_chords(y,44100); print(m); assert m['cnn']"
