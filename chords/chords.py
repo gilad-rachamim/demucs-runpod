@@ -1,10 +1,11 @@
-"""RunPod job: {"audio": base64 of any ffmpeg input, "stems": "nodrums"|"mix"} -> chords with times + beats.
+"""RunPod job: {"audio": base64 of any ffmpeg input (or "url": a file served by our own Worker), "stems": "nodrums"|"mix"} -> chords with times + beats.
 Drums (and any vocals left) are removed with Demucs first, then Chordino reads the chords."""
 import base64
 import os
 import subprocess
 import tempfile
 import traceback
+import urllib.request
 
 ERR = None
 try:
@@ -22,6 +23,28 @@ except Exception:
     ERR = traceback.format_exc()[-1500:]
 
 MODEL = {}
+
+
+# only our own Worker (both of its addresses): the job must not fetch arbitrary URLs
+URL_OK = ("https://gilad-hub.gilad4049.workers.dev/", "https://files.hakelim.com/")
+MAX_URL_BYTES = 40 * 1024 * 1024
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+
+def fetch(url):
+    if not str(url).startswith(URL_OK):
+        raise ValueError("url not allowed")
+    # Cloudflare rejects the default Python-urllib User-Agent (error 1010)
+    req = urllib.request.Request(url, headers={"User-Agent": "gilad-chords/1.0"})
+    with urllib.request.build_opener(NoRedirect).open(req, timeout=120) as r:
+        data = r.read(MAX_URL_BYTES + 1)
+    if len(data) > MAX_URL_BYTES:
+        raise ValueError("file too big")
+    return data
 
 
 def decode(data, sr=44100):
@@ -81,7 +104,7 @@ def handler(job):
     inp = job["input"]
     try:
         sr = 44100
-        wav = decode(base64.b64decode(inp["audio"]), sr)
+        wav = decode(fetch(inp["url"]) if inp.get("url") else base64.b64decode(inp["audio"]), sr)
         if wav.shape[1] > sr * 600:
             return {"error": "too long"}
         sets = {"mix": wav.mean(0)}
